@@ -16,7 +16,7 @@ jobs:
           submodules: recursive
       - name: Tools and Switch libraries
         run: |
-          apt-get update -qq && apt-get install -y -qq zip cmake ninja-build python3 bison flex pkg-config > /dev/null
+          apt-get update -qq && apt-get install -y -qq zip cmake ninja-build python3 bison flex pkg-config meson build-essential python3-mako python3-yaml python3-pip > /dev/null
           dkp-pacman -Sy --noconfirm --needed switch-dev switch-sdl2 switch-libsodium switch-mesa switch-zlib 2>&1 | tail -n 15 || true
           ls $DEVKITPRO/portlibs/switch/lib | grep -iE "vulkan|sodium|deko|drm" || true
       - name: Build
