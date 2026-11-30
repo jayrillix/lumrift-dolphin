@@ -27,6 +27,15 @@ jobs:
           dkp-pacman -Rdd --noconfirm switch-mesa 2>/dev/null || true
           unzip -qo /tmp/sdk.zip -d "$DEVKITPRO/portlibs/switch"
           ls -la "$DEVKITPRO/portlibs/switch/lib/libvulkan.a"
+      - name: Lumrift's font (Space Grotesk, SIL Open Font License)
+        run: |
+          base=https://raw.githubusercontent.com/floriankarsten/space-grotesk/master/fonts/ttf/static
+          curl -fsSL -o /tmp/sg.ttf "$base/SpaceGrotesk-Regular.ttf" \
+            || curl -fsSL -o /tmp/sg.ttf "https://raw.githubusercontent.com/google/fonts/main/ofl/spacegrotesk/SpaceGrotesk%5Bwght%5D.ttf"
+          curl -fsSL -o tico/fonts/OFL-SpaceGrotesk.txt https://raw.githubusercontent.com/google/fonts/main/ofl/spacegrotesk/OFL.txt
+          head -c 4 /tmp/sg.ttf | od -An -tx1
+          cp /tmp/sg.ttf tico/fonts/font.ttf
+          cp /tmp/sg.ttf tico/fonts/description.ttf
       - name: Build
         run: |
           git config --global --add safe.directory '*'

@@ -236,9 +236,18 @@ std::string TrOr(const char* key, const char* fallback) {
 // helpers bar, status bar, toasts) stays light on dark in both, as in tico.
 bool s_dark = false;
 
+// Lumrift's look: one dark palette, the grays tinted to Lumrift's purple (panel #1E143C, text
+// #F4EEFF, dim text #A99CC4, the colors of lumrift.com), whichever theme tico is set to.
 ImU32 Themed(int dr, int dg, int db, int lr, int lg, int lb, int a) {
-    return s_dark ? IM_COL32(dr, dg, db, a) : IM_COL32(lr, lg, lb, a);
+    (void)lr; (void)lg; (void)lb; (void)db;
+    const float g = static_cast<float>((dr + dg) / 2);
+    if (g < 110.0f)  // surfaces
+        return IM_COL32(static_cast<int>(g * 0.66f), static_cast<int>(g * 0.44f),
+                        static_cast<int>(std::min(255.0f, g * 1.33f)), a);
+    return IM_COL32(static_cast<int>(g * 0.96f), static_cast<int>(g * 0.93f),  // text and lines
+                    static_cast<int>(std::min(255.0f, g * 1.12f)), a);
 }
+constexpr int kAccentR = 204, kAccentG = 119, kAccentB = 255;  // #CC77FF
 ImU32 PanelColor(int a) { return Themed(45, 45, 45, 242, 245, 248, a); }
 ImU32 PanelShadeColor(int a) { return Themed(34, 34, 34, 228, 232, 237, a); }
 // a row's label and value: dimmed, normal or selected
@@ -309,7 +318,7 @@ void DrawCheckBox(ImDrawList* dl, ImVec2 center, float size, bool checked, float
 // Port of tico-nx's UIStyle::DrawAnimatedGradientBorder (textured path): the
 // tint's gradient strip is wrapped around the rounded outline and scrolled
 // along it over time.
-void DrawAnimatedGradientBorder(ImDrawList* dl, ImVec2 min, ImVec2 max, float corner_radius,
+[[maybe_unused]] void DrawAnimatedGradientBorder(ImDrawList* dl, ImVec2 min, ImVec2 max, float corner_radius,
                                 float frame_width, float alpha, ImTextureID texture) {
     constexpr float kPi = 3.14159265f;
     constexpr int kCornerSegments = 12;
@@ -390,26 +399,14 @@ void DrawAnimatedGradientBorder(ImDrawList* dl, ImVec2 min, ImVec2 max, float co
 // The focused row of any list: the animated tint border, or a plain
 // highlight when the strip could not be loaded.
 void DrawSelection(ImDrawList* dl, ImVec2 min, ImVec2 max, float corner_radius, float alpha) {
-    const float scale = ImGui::GetIO().FontGlobalScale;
-    if (s_border_texture_id == 0) {
-        dl->AddRectFilled(min, max, Themed(60, 60, 60, 220, 224, 230, static_cast<int>(255.0f * alpha)),
-                          corner_radius);
-        return;
-    }
-    DrawAnimatedGradientBorder(dl, min, max, corner_radius, 4.0f * scale, alpha,
-                               static_cast<ImTextureID>(s_border_texture_id));
+    // Lumrift's highlight: a solid purple bar
+    dl->AddRectFilled(min, max, IM_COL32(150, 90, 220, static_cast<int>(235.0f * alpha)), corner_radius);
 }
 
 // A solid swatch of the tint (one column of the strip), for accents.
 void DrawTintSwatch(ImDrawList* dl, ImVec2 min, ImVec2 max, float rounding, float alpha) {
-    const ImU32 color = IM_COL32(255, 255, 255, static_cast<int>(255.0f * alpha));
-    if (s_border_texture_id == 0) {
-        dl->AddRectFilled(min, max, IM_COL32(220, 220, 220, static_cast<int>(255.0f * alpha)),
-                          rounding);
-        return;
-    }
-    dl->AddImageRounded(ImTextureRef(static_cast<ImTextureID>(s_border_texture_id)), min, max,
-                        ImVec2(0.1f, 0.0f), ImVec2(0.1f, 1.0f), color, rounding);
+    dl->AddRectFilled(min, max, IM_COL32(kAccentR, kAccentG, kAccentB, static_cast<int>(255.0f * alpha)),
+                      rounding);
 }
 
 std::string TrLabel(const char* key, const std::string& fallback) {
@@ -1611,6 +1608,10 @@ void RenderStates(ImDrawList* dl, ImVec2 display_size, float ease, const std::ve
     const float list_right = panel_min.x + (400.0f * scale);
 
     dl->AddRectFilled(panel_min, panel_max, PanelColor(alpha), corner_radius);
+    // Lumrift's accent line along the top of the panel
+    dl->AddRectFilled(ImVec2(panel_min.x + corner_radius, panel_min.y),
+                      ImVec2(panel_max.x - corner_radius, panel_min.y + (4.0f * ImGui::GetIO().FontGlobalScale)),
+                      IM_COL32(kAccentR, kAccentG, kAccentB, alpha));
     dl->AddRectFilled(panel_min, ImVec2(list_right, panel_max.y), PanelShadeColor(alpha),
                       corner_radius, ImDrawFlags_RoundCornersLeft);
     AddHit(panel_min, panel_max, HitKind::Panel);
@@ -1727,6 +1728,10 @@ void RenderSettings(ImDrawList* dl, ImVec2 display_size, float ease) {
     const float sidebar_right = panel_min.x + (kSidebarWidth * scale);
 
     dl->AddRectFilled(panel_min, panel_max, PanelColor(alpha), corner_radius);
+    // Lumrift's accent line along the top of the panel
+    dl->AddRectFilled(ImVec2(panel_min.x + corner_radius, panel_min.y),
+                      ImVec2(panel_max.x - corner_radius, panel_min.y + (4.0f * ImGui::GetIO().FontGlobalScale)),
+                      IM_COL32(kAccentR, kAccentG, kAccentB, alpha));
     AddHit(panel_min, panel_max, HitKind::Panel);
     dl->AddRectFilled(panel_min, ImVec2(sidebar_right, panel_max.y), PanelShadeColor(alpha),
                       corner_radius, ImDrawFlags_RoundCornersLeft);

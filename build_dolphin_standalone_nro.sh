@@ -108,8 +108,8 @@ cp "${DOLPHIN_PROFILE_SRC}/handheld.json" "${DOLPHIN_PROFILE_DST}/"
 cp "${DOLPHIN_PROFILE_SRC}/joycon_dual.json" "${DOLPHIN_PROFILE_DST}/"
 
 nacptool --create \
-  "tico-dolphin" \
-  "Dolphin Team/ticoverse.com" \
+  "Lumrift Dolphin" \
+  "Dolphin Team/ticoverse.com/Jayrillix" \
   "${TICO_NRO_VERSION}" \
   "${BUILD_DIR}/dolphin.nacp"
 
