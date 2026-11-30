@@ -1,0 +1,60 @@
+name: build-nx
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  nro:
+    runs-on: ubuntu-latest
+    container: devkitpro/devkita64:latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+      - name: Tools and Switch libraries
+        run: |
+          apt-get update -qq && apt-get install -y -qq zip cmake ninja-build python3 > /dev/null
+          dkp-pacman -Sy --noconfirm --needed switch-dev switch-sdl2 switch-libsodium switch-mesa switch-zlib 2>&1 | tail -n 15 || true
+          ls $DEVKITPRO/portlibs/switch/lib | grep -iE "vulkan|sodium|SDL2|deko|drm" || true
+      - name: Build
+        run: |
+          git config --global --add safe.directory '*'
+          export TICO_NRO_VERSION=3.0.0
+          if ! bash build_dolphin_standalone_nro.sh > build.log 2>&1; then
+            echo "--- first errors ---"; grep -n -m 25 -iE "error[: ]|undefined reference|fatal|not found|missing" build.log || true
+            echo "--- tail ---"; tail -n 60 build.log
+            exit 1
+          fi
+          tail -n 12 build.log
+          cp build_nx_standalone/tico-dolphin.nro lumrift-dolphin.nro
+          ls -la lumrift-dolphin.nro
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lumrift-dolphin
+          path: lumrift-dolphin.nro
+          retention-days: 14
+      - name: Publish the "latest" release
+        if: github.ref == 'refs/heads/main'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          {
+            echo "Automatic build of ${GITHUB_SHA}: Dolphin for GameCube and Wii on Nintendo Switch homebrew."
+            echo
+            echo "A fork of [ticohq/tico-dolphin](https://github.com/ticohq/tico-dolphin) (GPL-2.0-or-later) that returns to Lumrift when you quit."
+            echo "All emulation work belongs to the Dolphin team; the Switch port builds on tico, nezumiiruka and dolphin-nx."
+            echo "Source: this repository at this commit."
+          } > notes.md
+          api="https://api.github.com/repos/$GITHUB_REPOSITORY"
+          auth="Authorization: Bearer $GH_TOKEN"
+          old=$(curl -fsS -H "$auth" "$api/releases/tags/latest" | python3 -c "import json,sys;print(json.load(sys.stdin)['id'])" 2>/dev/null || true)
+          [ -n "$old" ] && curl -fsS -X DELETE -H "$auth" "$api/releases/$old" || true
+          curl -fsS -X DELETE -H "$auth" "$api/git/refs/tags/latest" || true
+          body=$(python3 -c "import json;print(json.dumps({'tag_name':'latest','target_commitish':'$GITHUB_SHA','name':'Lumrift Dolphin (latest build)','body':open('notes.md').read()}))")
+          id=$(curl -fsS -X POST -H "$auth" -d "$body" "$api/releases" | python3 -c "import json,sys;print(json.load(sys.stdin)['id'])")
+          curl -fsS -X POST -H "$auth" -H "Content-Type: application/octet-stream" --data-binary @lumrift-dolphin.nro \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$id/assets?name=lumrift-dolphin.nro" > /dev/null
+          echo "published"
