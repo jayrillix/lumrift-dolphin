@@ -1608,12 +1608,12 @@ void RenderStates(ImDrawList* dl, ImVec2 display_size, float ease, const std::ve
     const float list_right = panel_min.x + (400.0f * scale);
 
     dl->AddRectFilled(panel_min, panel_max, PanelColor(alpha), corner_radius);
+    dl->AddRectFilled(panel_min, ImVec2(list_right, panel_max.y), PanelShadeColor(alpha),
+                      corner_radius, ImDrawFlags_RoundCornersLeft);
     // Lumrift's accent line along the top of the panel
     dl->AddRectFilled(ImVec2(panel_min.x + corner_radius, panel_min.y),
                       ImVec2(panel_max.x - corner_radius, panel_min.y + (4.0f * ImGui::GetIO().FontGlobalScale)),
                       IM_COL32(kAccentR, kAccentG, kAccentB, alpha));
-    dl->AddRectFilled(panel_min, ImVec2(list_right, panel_max.y), PanelShadeColor(alpha),
-                      corner_radius, ImDrawFlags_RoundCornersLeft);
     AddHit(panel_min, panel_max, HitKind::Panel);
 
     // the slots, centred down the list; Load State's undo rows make it
@@ -1728,13 +1728,13 @@ void RenderSettings(ImDrawList* dl, ImVec2 display_size, float ease) {
     const float sidebar_right = panel_min.x + (kSidebarWidth * scale);
 
     dl->AddRectFilled(panel_min, panel_max, PanelColor(alpha), corner_radius);
+    AddHit(panel_min, panel_max, HitKind::Panel);
+    dl->AddRectFilled(panel_min, ImVec2(sidebar_right, panel_max.y), PanelShadeColor(alpha),
+                      corner_radius, ImDrawFlags_RoundCornersLeft);
     // Lumrift's accent line along the top of the panel
     dl->AddRectFilled(ImVec2(panel_min.x + corner_radius, panel_min.y),
                       ImVec2(panel_max.x - corner_radius, panel_min.y + (4.0f * ImGui::GetIO().FontGlobalScale)),
                       IM_COL32(kAccentR, kAccentG, kAccentB, alpha));
-    AddHit(panel_min, panel_max, HitKind::Panel);
-    dl->AddRectFilled(panel_min, ImVec2(sidebar_right, panel_max.y), PanelShadeColor(alpha),
-                      corner_radius, ImDrawFlags_RoundCornersLeft);
 
     // sidebar
     const int category_count = CategoryCount();
