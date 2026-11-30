@@ -2,6 +2,7 @@ name: build-nx
 on:
   push:
     branches: [main]
+    paths-ignore: ['.github/workflows/mesa-sdk.yml']
   workflow_dispatch:
 
 jobs:
@@ -17,22 +18,15 @@ jobs:
       - name: Tools and Switch libraries
         run: |
           apt-get update -qq && apt-get install -y -qq zip cmake ninja-build python3 bison flex pkg-config meson build-essential python3-mako python3-yaml python3-pip > /dev/null
-          dkp-pacman -Sy --noconfirm --needed switch-dev switch-sdl2 switch-libsodium switch-mesa switch-zlib 2>&1 | tail -n 15 || true
+          dkp-pacman -Sy --noconfirm --needed switch-dev switch-sdl2 switch-libsodium switch-zlib switch-libzstd switch-libexpat switch-libdrm_nouveau 2>&1 | tail -n 15 || true
           ls $DEVKITPRO/portlibs/switch/lib | grep -iE "vulkan|sodium|deko|drm" || true
-      - name: NXVK (NVK, Mesa's Vulkan driver, for the Switch)
+      - name: Mesa for Horizon SDK (the Switch's Vulkan driver, built by the mesa-sdk workflow)
         run: |
-          apt-get install -y -qq clang libclang-dev glslang-tools python3-packaging python3-ply llvm rustc cargo bindgen cbindgen > /dev/null
-          git clone --depth 1 https://github.com/PalindromicBreadLoaf/nxvk.git /tmp/nxvk
-          cd /tmp/nxvk
-          echo "::group::switch/README.md"; head -n 120 switch/README.md 2>/dev/null; echo "::endgroup::"
-          echo "::group::Makefile"; head -n 80 Makefile; echo "::endgroup::"
-          if ! make > /tmp/nxvk.log 2>&1; then
-            echo "--- first errors ---"; grep -n -m 25 -iE "error|not found|missing|unknown" /tmp/nxvk.log || true
-            echo "--- tail ---"; tail -n 50 /tmp/nxvk.log
-            exit 1
-          fi
-          make install >> /tmp/nxvk.log 2>&1 || { tail -n 30 /tmp/nxvk.log; exit 1; }
-          ls -la $DEVKITPRO/portlibs/switch/lib/libvulkan.a
+          apt-get install -y -qq unzip curl > /dev/null
+          curl -fsSL -o /tmp/sdk.zip "https://github.com/$GITHUB_REPOSITORY/releases/download/mesa-sdk/mesa-switch-sdk.zip"
+          dkp-pacman -Rdd --noconfirm switch-mesa 2>/dev/null || true
+          unzip -qo /tmp/sdk.zip -d "$DEVKITPRO/portlibs/switch"
+          ls -la "$DEVKITPRO/portlibs/switch/lib/libvulkan.a"
       - name: Build
         run: |
           git config --global --add safe.directory '*'
