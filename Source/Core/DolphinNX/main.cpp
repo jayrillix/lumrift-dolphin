@@ -114,6 +114,12 @@ static std::optional<std::string> GetLaunchRomPath(int argc, char* argv[])
       return std::nullopt;
     }
 
+    if (arg == "--return")
+    {
+      ++i;  // its value is the launcher to go back to, not a game
+      continue;
+    }
+
     if (arg.size() >= 2 && arg[0] == '-' && arg[1] == '-')
       continue;
 
@@ -946,9 +952,25 @@ static void ConfigureNextLoadForTico()
     return;
   }
 
+  // Lumrift's build: go back to the launcher that started the game. "--return <nro>" names it;
+  // without one, Lumrift when it is installed, otherwise tico.
+  struct stat st;
+  std::string return_nro;
+  for (size_t i = 1; i + 1 < s_launch_args.size(); ++i)
+    if (s_launch_args[i] == "--return")
+      return_nro = s_launch_args[i + 1];
+  if (return_nro.empty() && stat("sdmc:/switch/lumrift/lumrift.nro", &st) == 0)
+    return_nro = "sdmc:/switch/lumrift/lumrift.nro";
+  if (!return_nro.empty() && stat(return_nro.c_str(), &st) == 0)
+  {
+    const std::string args = "\"" + return_nro + "\"";
+    envSetNextLoad(return_nro.c_str(), args.c_str());
+    LOG("Chainloading back to %s\n", return_nro.c_str());
+    return;
+  }
+
   const char* target_nro = "sdmc:/switch/tico/tico.nro";
 
-  struct stat st;
   if (stat(target_nro, &st) == 0)
   {
     char args[512];

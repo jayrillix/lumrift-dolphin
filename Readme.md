@@ -4,6 +4,13 @@
 <img src="https://i.imgur.com/8qsV6MH.png" width="200">
 </picture>
 
+**Lumrift Dolphin** is [Lumrift](https://lumrift.com)'s build of Dolphin for Nintendo Switch homebrew: a fork of
+[ticohq/tico-dolphin](https://github.com/ticohq/tico-dolphin) with one change so far: when you quit a game it goes
+back to the launcher that started it (`--return <nro>`, or Lumrift when installed, otherwise tico). Everything
+below is tico's description of its port, which this fork keeps. Licensed GPL-2.0-or-later, like Dolphin.
+
+----------
+
 *Part of the Tico ecosystem* — https://www.ticoverse.com
 
 **Dolphin** is a widely used emulator for the Nintendo GameCube and Wii, known for its accuracy, compatibility, and active development.
