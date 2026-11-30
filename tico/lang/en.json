@@ -1,4 +1,5 @@
 {
+  "emulator_resume": "Resume",
   "emulator_save_state": "Save State",
   "emulator_load_state": "Load State",
   "emulator_settings": "Settings",

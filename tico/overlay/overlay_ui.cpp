@@ -75,6 +75,7 @@ enum class MenuScreen {
 };
 
 enum class QuickItem {
+    Resume,
     SaveState,
     LoadState,
     Rewind,
@@ -95,6 +96,7 @@ QuickItem s_confirm_item = QuickItem::Exit;
 // Left moves focus onto it and right back to the list, as in tico's own menu.
 constexpr QuickItem kSidebarItems[] = {QuickItem::Settings, QuickItem::Restart, QuickItem::Exit};
 constexpr int kSidebarCount = 3;
+constexpr bool kUseSideRail = false;  // Lumrift: those three are rows of the list instead
 bool s_side_focus = false;
 int s_side_selected = 0;
 // where GameConfirm returns to on Cancel
@@ -418,7 +420,9 @@ std::string TrLabel(const char* key, const std::string& fallback) {
 }
 
 std::vector<QuickItem> BuildQuickItems() {
-    std::vector<QuickItem> items = {QuickItem::SaveState};
+    // Lumrift's menu is one list: Resume first, and what tico keeps on a side rail (Settings,
+    // Restart, Exit) at the end.
+    std::vector<QuickItem> items = {QuickItem::Resume, QuickItem::SaveState};
     if (!s_hardcore) {
         items.push_back(QuickItem::LoadState);
     }
@@ -438,12 +442,17 @@ std::vector<QuickItem> BuildQuickItems() {
     if (s_portal.list_cb) {
         items.push_back(QuickItem::Portal);
     }
+    items.push_back(QuickItem::Settings);
     items.push_back(QuickItem::Reset);
+    items.push_back(QuickItem::Restart);
+    items.push_back(QuickItem::Exit);
     return items;
 }
 
 std::string QuickItemLabel(QuickItem item) {
     switch (item) {
+    case QuickItem::Resume:
+        return TrOr("emulator_resume", "Resume");
     case QuickItem::SaveState:
         return TrOr("emulator_save_state", "Save State");
     case QuickItem::LoadState:
@@ -1430,7 +1439,7 @@ void DrawScrollbar(ImDrawList* dl, float x, float top, float height, int first_v
 // A tooltip beside an item: its name and, when given, a line explaining it.
 // The arrow points at the item, which is to the right of the tooltip when
 // left_of is set and to its left otherwise.
-void DrawTooltip(ImDrawList* dl, float anchor_x, float center_y, bool left_of,
+[[maybe_unused]] void DrawTooltip(ImDrawList* dl, float anchor_x, float center_y, bool left_of,
                  const std::string& title, const std::string& hint, int alpha) {
     const float scale = ImGui::GetIO().FontGlobalScale;
     ImFont* font = ImGui::GetFont();
@@ -1470,7 +1479,7 @@ void DrawTooltip(ImDrawList* dl, float anchor_x, float center_y, bool left_of,
 }
 
 // What Reset and Restart do, shown beside them, since the two are easy to mix up.
-std::string QuickItemHint(QuickItem item) {
+[[maybe_unused]] std::string QuickItemHint(QuickItem item) {
     switch (item) {
     case QuickItem::Reset:
         return TrOr("emulator_reset_hint",
@@ -1485,7 +1494,7 @@ std::string QuickItemHint(QuickItem item) {
 
 // The quick menu's icon rail, left of the list and centred on it: Settings,
 // Restart and Exit Game, the focused one with its name beside it.
-void RenderSidebar(ImDrawList* dl, ImVec2 menu_pos, ImVec2 menu_size, float item_height, float ease) {
+[[maybe_unused]] void RenderSidebar(ImDrawList* dl, ImVec2 menu_pos, ImVec2 menu_size, float item_height, float ease) {
     const float scale = ImGui::GetIO().FontGlobalScale;
     const float width = 76.0f * scale;
     const float gap = 12.0f * scale;
@@ -1522,63 +1531,60 @@ void RenderSidebar(ImDrawList* dl, ImVec2 menu_pos, ImVec2 menu_size, float item
     }
 }
 
+// Lumrift's layout, the same as Lumrift Comet's pause menu: one wide panel with the accent line on
+// top, the title and the emulator's name, then the rows with their values on the right.
 void RenderMenu(ImDrawList* dl, ImVec2 display_size, float ease, const std::vector<MenuRow>& rows) {
-    const bool wide = s_menu == MenuScreen::Cheats || s_menu == MenuScreen::Mods ||
-                      s_menu == MenuScreen::Portal ||
-                      s_menu == MenuScreen::ShaderBrowser ||
-                      s_menu == MenuScreen::Library || s_menu == MenuScreen::FolderBrowser ||
-                      s_menu == MenuScreen::FolderActions || s_menu == MenuScreen::FolderConfirm ||
-                      s_menu == MenuScreen::GameConfirm || s_menu == MenuScreen::GameSettingsConfirm ||
-                      s_menu == MenuScreen::Notice;
     const float scale = ImGui::GetIO().FontGlobalScale;
-    const float menu_width = kMenuWidth * (wide ? 1.5f : 1.0f) * scale;
-    const float item_height = (wide ? 58.0f : 64.0f) * scale;
+    ImFont* font = ImGui::GetFont();
+    const float menu_width = std::min(980.0f * scale, display_size.x - (96.0f * scale));
+    const float item_height = 50.0f * scale;
+    const float header_height = 104.0f * scale;
+    const float footer_pad = 14.0f * scale;
     const int item_count = static_cast<int>(rows.size());
     const int visible_count = std::min(item_count, kMaxVisibleRows);
-    const ImVec2 menu_size(menu_width, static_cast<float>(visible_count) * item_height);
-    const float target_y = (display_size.y - menu_size.y) * 0.5f;
+    const ImVec2 menu_size(menu_width, header_height + (static_cast<float>(visible_count) * item_height) + footer_pad);
+    const float target_y = std::max(24.0f * scale, ((display_size.y - menu_size.y) * 0.5f) - (16.0f * scale));
     const float start_y = display_size.y + (100.0f * scale);
     const float current_y = start_y + ((target_y - start_y) * ease);
     const ImVec2 menu_pos((display_size.x - menu_size.x) * 0.5f, current_y);
-    const float corner_radius = 16.0f * scale;
+    const ImVec2 menu_max(menu_pos.x + menu_size.x, menu_pos.y + menu_size.y);
     const int alpha = static_cast<int>(255.0f * ease);
 
-    dl->AddRectFilled(menu_pos, ImVec2(menu_pos.x + menu_size.x, menu_pos.y + menu_size.y),
-                      PanelColor(alpha), corner_radius);
-    AddHit(menu_pos, ImVec2(menu_pos.x + menu_size.x, menu_pos.y + menu_size.y), HitKind::Panel);
+    dl->AddRectFilled(menu_pos, menu_max, PanelColor(std::min(alpha, 240)));
+    dl->AddRectFilled(menu_pos, ImVec2(menu_max.x, menu_pos.y + (5.0f * scale)),
+                      IM_COL32(kAccentR, kAccentG, kAccentB, alpha));
+    AddHit(menu_pos, menu_max, HitKind::Panel);
 
-    const float label_size = ImGui::GetFontSize() * (wide ? 0.82f : 0.85f);
+    // header: the game (or this screen's name), and the emulator under it
+    const float pad_x = 44.0f * scale;
+    const float title_size = ImGui::GetFontSize() * 1.15f;
+    const std::string title = BuildTitle();
+    dl->AddText(font, title_size, ImVec2(menu_pos.x + pad_x, menu_pos.y + (20.0f * scale)),
+                RowTextColor(false, true, alpha),
+                EllipsizeText(font, title_size, title.empty() ? std::string{"Dolphin"} : title,
+                              menu_width - (2.0f * pad_x)).c_str());
+    dl->AddText(font, ImGui::GetFontSize() * 0.78f, ImVec2(menu_pos.x + pad_x + (2.0f * scale), menu_pos.y + (62.0f * scale)),
+                RowTextColor(true, false, alpha), "Dolphin");
+
+    const float label_size = ImGui::GetFontSize() * 0.85f;
     const int first_visible = FirstVisibleRow(s_selected, item_count, visible_count);
-    const bool quick = s_menu == MenuScreen::QuickMenu;
-    if (quick) {
-        RenderSidebar(dl, menu_pos, menu_size, item_height, ease);
-    }
+    const float inset = 30.0f * scale;
     for (int row_index = 0; row_index < visible_count; ++row_index) {
         const int i = first_visible + row_index;
-        const bool selected = s_selected == i && !(quick && s_side_focus);
-        const float item_y = menu_pos.y + (static_cast<float>(row_index) * item_height);
-        const ImVec2 item_min(menu_pos.x, item_y);
-        const ImVec2 item_max(menu_pos.x + menu_size.x, item_y + item_height);
+        const bool selected = s_selected == i;
+        const float item_y = menu_pos.y + header_height + (static_cast<float>(row_index) * item_height);
+        const ImVec2 item_min(menu_pos.x + inset, item_y);
+        const ImVec2 item_max(menu_max.x - inset, item_y + item_height - (4.0f * scale));
         if (selected) {
-            DrawSelection(dl, item_min, item_max, corner_radius, ease);
+            DrawSelection(dl, item_min, item_max, 0.0f, ease);
         }
         AddHit(item_min, item_max, HitKind::MenuRow, i);
         DrawRowContent(dl, rows[static_cast<std::size_t>(i)], item_min, item_max, selected, ease,
                        label_size);
-        if (quick && selected) {
-            const std::vector<QuickItem> items = BuildQuickItems();
-            if (i < static_cast<int>(items.size())) {
-                const std::string hint = QuickItemHint(items[static_cast<std::size_t>(i)]);
-                if (!hint.empty()) {
-                    DrawTooltip(dl, item_max.x + (10.0f * scale), (item_min.y + item_max.y) * 0.5f,
-                                false, QuickItemLabel(items[static_cast<std::size_t>(i)]), hint, alpha);
-                }
-            }
-        }
     }
 
-    DrawScrollbar(dl, menu_pos.x + menu_size.x - (8.0f * scale), menu_pos.y + corner_radius,
-                  menu_size.y - (2.0f * corner_radius), first_visible, visible_count, item_count,
+    DrawScrollbar(dl, menu_max.x - (12.0f * scale), menu_pos.y + header_height,
+                  static_cast<float>(visible_count) * item_height, first_visible, visible_count, item_count,
                   ease);
 }
 
@@ -2206,6 +2212,8 @@ Action AcceptSelection(const std::vector<MenuRow>& rows) {
         const std::vector<QuickItem> items = BuildQuickItems();
         s_quick_selected = s_selected;
         switch (items[static_cast<std::size_t>(s_selected)]) {
+        case QuickItem::Resume:
+            return Action::Resume;
         case QuickItem::SaveState:
             RefreshSlots();
             OpenScreen(MenuScreen::SaveStates);
@@ -2547,7 +2555,7 @@ Action AcceptSelection(const std::vector<MenuRow>& rows) {
 }
 
 // What A does on the sidebar: Settings opens; Restart and Exit ask first.
-Action ActivateSidebarItem() {
+[[maybe_unused]] Action ActivateSidebarItem() {
     const QuickItem item = kSidebarItems[std::clamp(s_side_selected, 0, kSidebarCount - 1)];
     s_quick_selected = s_selected;
     if (item == QuickItem::Settings) {
@@ -3181,7 +3189,7 @@ Action Render(int display_w, int display_h) {
     // the quick menu's sidebar: left onto it, right back to the list; it takes
     // the d-pad and A while it has focus
     Action side_action = Action::None;
-    if (s_menu == MenuScreen::QuickMenu) {
+    if (kUseSideRail && s_menu == MenuScreen::QuickMenu) {
         if (nav.left && !s_side_focus) {
             // land on the sidebar item level with the row: the rail is centred
             // on the list, so it starts (rows - items) / 2 rows down; a row
@@ -3254,13 +3262,14 @@ Action Render(int display_w, int display_h) {
 
     s_hits.clear();
     RenderOverlayBackground(dl, display_size, ease);
-    RenderTitleCard(dl, display_size, ease);
     if (s_menu == MenuScreen::SettingsCategories || s_menu == MenuScreen::SettingsOptions) {
+        RenderTitleCard(dl, display_size, ease);
         RenderSettings(dl, display_size, ease);
     } else if (s_menu == MenuScreen::SaveStates || s_menu == MenuScreen::LoadStates ||
                s_menu == MenuScreen::Resume) {
+        RenderTitleCard(dl, display_size, ease);
         RenderStates(dl, display_size, ease, rows);
-    } else {
+    } else {  // the list has its title inside the panel
         RenderMenu(dl, display_size, ease, rows);
     }
     RenderHelpersBar(dl, display_size, ease);
