@@ -1327,7 +1327,7 @@ void RenderOverlayBackground(ImDrawList* dl, ImVec2 display_size, float ease) {
                                 col_base, col_max, col_max);
 }
 
-void RenderTitleCard(ImDrawList* dl, ImVec2 display_size, float ease) {
+[[maybe_unused]] void RenderTitleCard(ImDrawList* dl, ImVec2 display_size, float ease) {
     const std::string title = BuildTitle();
     const float scale = ImGui::GetIO().FontGlobalScale;
     const float title_height = 72.0f * scale;
@@ -1588,21 +1588,39 @@ void RenderMenu(ImDrawList* dl, ImVec2 display_size, float ease, const std::vect
                   ease);
 }
 
+// The two-pane screens (states, settings) in Lumrift's panel: the pane area at [min, max], and
+// above it the header the list has too: accent line, this screen's name, the emulator's.
+void DrawPanelWithHeader(ImDrawList* dl, ImVec2 min, ImVec2 max, int alpha) {
+    const float scale = ImGui::GetIO().FontGlobalScale;
+    ImFont* font = ImGui::GetFont();
+    const float header = 92.0f * scale;
+    const ImVec2 top(min.x, min.y - header);
+    dl->AddRectFilled(top, max, PanelColor(std::min(alpha, 240)));
+    dl->AddRectFilled(top, ImVec2(max.x, top.y + (5.0f * scale)), IM_COL32(kAccentR, kAccentG, kAccentB, alpha));
+    const float pad_x = 44.0f * scale;
+    const float title_size = ImGui::GetFontSize() * 1.15f;
+    const std::string title = BuildTitle();
+    dl->AddText(font, title_size, ImVec2(min.x + pad_x, top.y + (16.0f * scale)), RowTextColor(false, true, alpha),
+                EllipsizeText(font, title_size, title.empty() ? std::string{"Dolphin"} : title,
+                              (max.x - min.x) - (2.0f * pad_x)).c_str());
+    dl->AddText(font, ImGui::GetFontSize() * 0.78f, ImVec2(min.x + pad_x + (2.0f * scale), top.y + (56.0f * scale)),
+                RowTextColor(true, false, alpha), "Dolphin");
+}
+
 // Save and Load State as one wide panel: the slots down the left and, beside
 // them, the picture taken when the selected slot was saved and when that was.
 void RenderStates(ImDrawList* dl, ImVec2 display_size, float ease, const std::vector<MenuRow>& rows) {
     const float scale = ImGui::GetIO().FontGlobalScale;
     ImFont* font = ImGui::GetFont();
     const int alpha = static_cast<int>(255.0f * ease);
-    const float corner_radius = 16.0f * scale;
-    const float row_radius = 12.0f * scale;
+    const float row_radius = 0.0f;  // Lumrift's panels are square
     const float pad = 14.0f * scale;
     const float label_size = ImGui::GetFontSize() * 0.85f;
 
     // between the title card and the helpers bar, like Settings
     const float top_space = 110.0f * scale;
     const float bottom_space = 96.0f * scale;
-    const ImVec2 panel_size(std::min(kSettingsWidth * scale, display_size.x - (64.0f * scale)),
+    const ImVec2 panel_size(std::min(980.0f * scale, display_size.x - (96.0f * scale)),
                             std::min(kSettingsHeight * scale,
                                      display_size.y - top_space - bottom_space));
     const float target_y =
@@ -1613,13 +1631,8 @@ void RenderStates(ImDrawList* dl, ImVec2 display_size, float ease, const std::ve
     const ImVec2 panel_max(panel_min.x + panel_size.x, panel_min.y + panel_size.y);
     const float list_right = panel_min.x + (400.0f * scale);
 
-    dl->AddRectFilled(panel_min, panel_max, PanelColor(alpha), corner_radius);
-    dl->AddRectFilled(panel_min, ImVec2(list_right, panel_max.y), PanelShadeColor(alpha),
-                      corner_radius, ImDrawFlags_RoundCornersLeft);
-    // Lumrift's accent line along the top of the panel
-    dl->AddRectFilled(ImVec2(panel_min.x + corner_radius, panel_min.y),
-                      ImVec2(panel_max.x - corner_radius, panel_min.y + (4.0f * ImGui::GetIO().FontGlobalScale)),
-                      IM_COL32(kAccentR, kAccentG, kAccentB, alpha));
+    DrawPanelWithHeader(dl, panel_min, panel_max, alpha);
+    dl->AddRectFilled(panel_min, ImVec2(list_right, panel_max.y), PanelShadeColor(alpha));
     AddHit(panel_min, panel_max, HitKind::Panel);
 
     // the slots, centred down the list; Load State's undo rows make it
@@ -1713,8 +1726,8 @@ void RenderSettings(ImDrawList* dl, ImVec2 display_size, float ease) {
     const float scale = ImGui::GetIO().FontGlobalScale;
     ImFont* font = ImGui::GetFont();
     const int alpha = static_cast<int>(255.0f * ease);
-    const float corner_radius = 16.0f * scale;
-    const float row_radius = 12.0f * scale;
+    const float corner_radius = 0.0f;  // Lumrift's panels are square
+    const float row_radius = 0.0f;
     const float pad = 14.0f * scale;
     const float row_height = kSettingsRowHeight * scale;
     const float label_size = ImGui::GetFontSize() * 0.8f;
@@ -1722,7 +1735,7 @@ void RenderSettings(ImDrawList* dl, ImVec2 display_size, float ease) {
     // between the title card and the helpers bar
     const float top_space = 110.0f * scale;
     const float bottom_space = 96.0f * scale;
-    const ImVec2 panel_size(std::min(kSettingsWidth * scale, display_size.x - (64.0f * scale)),
+    const ImVec2 panel_size(std::min(980.0f * scale, display_size.x - (96.0f * scale)),
                             std::min(kSettingsHeight * scale,
                                      display_size.y - top_space - bottom_space));
     const float target_y =
@@ -1733,14 +1746,9 @@ void RenderSettings(ImDrawList* dl, ImVec2 display_size, float ease) {
     const ImVec2 panel_max(panel_min.x + panel_size.x, panel_min.y + panel_size.y);
     const float sidebar_right = panel_min.x + (kSidebarWidth * scale);
 
-    dl->AddRectFilled(panel_min, panel_max, PanelColor(alpha), corner_radius);
+    DrawPanelWithHeader(dl, panel_min, panel_max, alpha);
     AddHit(panel_min, panel_max, HitKind::Panel);
-    dl->AddRectFilled(panel_min, ImVec2(sidebar_right, panel_max.y), PanelShadeColor(alpha),
-                      corner_radius, ImDrawFlags_RoundCornersLeft);
-    // Lumrift's accent line along the top of the panel
-    dl->AddRectFilled(ImVec2(panel_min.x + corner_radius, panel_min.y),
-                      ImVec2(panel_max.x - corner_radius, panel_min.y + (4.0f * ImGui::GetIO().FontGlobalScale)),
-                      IM_COL32(kAccentR, kAccentG, kAccentB, alpha));
+    dl->AddRectFilled(panel_min, ImVec2(sidebar_right, panel_max.y), PanelShadeColor(alpha));
 
     // sidebar
     const int category_count = CategoryCount();
@@ -3263,11 +3271,9 @@ Action Render(int display_w, int display_h) {
     s_hits.clear();
     RenderOverlayBackground(dl, display_size, ease);
     if (s_menu == MenuScreen::SettingsCategories || s_menu == MenuScreen::SettingsOptions) {
-        RenderTitleCard(dl, display_size, ease);
         RenderSettings(dl, display_size, ease);
     } else if (s_menu == MenuScreen::SaveStates || s_menu == MenuScreen::LoadStates ||
                s_menu == MenuScreen::Resume) {
-        RenderTitleCard(dl, display_size, ease);
         RenderStates(dl, display_size, ease, rows);
     } else {  // the list has its title inside the panel
         RenderMenu(dl, display_size, ease, rows);
