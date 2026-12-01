@@ -34,6 +34,7 @@
 #endif
 
 #include <cstdint>
+#include <ctime>
 #include <cstdio>
 #include <cstdlib>
 #include <sys/stat.h>
@@ -73,11 +74,37 @@ struct Session {
 };
 
 /// @brief The session for this run, read once.
+/// @brief Lumrift's hand-off (Lumrift Dolphin): a plain note Lumrift writes right before
+/// starting a game, read once and deleted at once, so it never stays on the card. It holds
+/// who is playing and the RetroAchievements sign-in token; never a password. Older than ten
+/// minutes, it is ignored (left over from a launch that never happened).
+inline bool ReadLumriftSession(std::string &json) {
+#ifdef __SWITCH__
+  const char *path = "sdmc:/config/lumrift/session.json";
+#else
+  const char *path = "lumrift-session.json";
+#endif
+  FILE *file = std::fopen(path, "rb");
+  if (!file)
+    return false;
+  char buffer[4096];
+  size_t n;
+  while ((n = std::fread(buffer, 1, sizeof(buffer), file)) > 0)
+    json.append(buffer, n);
+  std::fclose(file);
+  std::remove(path);
+  const nlohmann::json j = nlohmann::json::parse(json, nullptr, false);
+  if (!j.is_object() || !j.contains("created") || !j["created"].is_number_integer())
+    return false;
+  const long long age = static_cast<long long>(std::time(nullptr)) - j["created"].get<long long>();
+  return age >= -60 && age < 600;
+}
+
 inline const Session &CurrentSession() {
   static Session session = [] {
     Session s;
     std::string text;
-    if (!secure::ReadSession(text))
+    if (!secure::ReadSession(text) && !(text.clear(), ReadLumriftSession(text)))
       return s;
     const nlohmann::json j = nlohmann::json::parse(text, nullptr, false);
     if (!j.is_object())
