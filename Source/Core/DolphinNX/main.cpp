@@ -18,6 +18,7 @@
 #include <string>
 #include <string_view>
 #include <sys/stat.h>
+#include <cerrno>
 #include <thread>
 #include <vector>
 
@@ -1749,6 +1750,53 @@ int main(int argc, char* argv[])
     if (!boot)
     {
       LOG("FATAL: Failed to create boot parameters for: %s\n", rom_path.c_str());
+      // What the file looks like, so the reason shows in the log: missing, empty, cut short
+      // (a copy that didn't finish) or not a disc image at all.
+      std::string reason = "isn't a GameCube or Wii disc image Dolphin can read";
+      struct stat rst;
+      if (stat(rom_path.c_str(), &rst) != 0)
+      {
+        LOG("ROM check: stat failed (errno %d)\n", errno);
+        reason = "wasn't found";
+      }
+      else
+      {
+        LOG("ROM check: %lld bytes\n", static_cast<long long>(rst.st_size));
+        if (FILE* rf = std::fopen(rom_path.c_str(), "rb"))
+        {
+          unsigned char head[0x20] = {};
+          const size_t got = std::fread(head, 1, sizeof(head), rf);
+          std::fclose(rf);
+          char hex[3 * sizeof(head) + 1] = {};
+          for (size_t i = 0; i < got; ++i)
+            std::snprintf(hex + i * 3, 4, "%02x ", head[i]);
+          LOG("ROM check: first %zu bytes: %s\n", got, hex);
+          const bool gc = got >= 0x20 && head[0x1C] == 0xC2 && head[0x1D] == 0x33 && head[0x1E] == 0x9F && head[0x1F] == 0x3D;
+          const bool wii = got >= 0x1C && head[0x18] == 0x5D && head[0x19] == 0x1C && head[0x1A] == 0x9E && head[0x1B] == 0xA3;
+          const bool rvz = got >= 4 && head[0] == 'R' && head[1] == 'V' && head[2] == 'Z';
+          LOG("ROM check: GameCube magic %s, Wii magic %s, RVZ %s\n", gc ? "yes" : "no",
+              wii ? "yes" : "no", rvz ? "yes" : "no");
+          if (rst.st_size < 1024 * 1024)
+            reason = "is too small to be a disc image (the copy may not have finished)";
+          else if (!gc && !wii && !rvz && head[0] == 0 && head[1] == 0 && head[2] == 0 && head[3] == 0)
+            reason = "starts with empty data (the copy may be damaged or unfinished)";
+        }
+        else
+        {
+          LOG("ROM check: open failed (errno %d)\n", errno);
+          reason = "couldn't be opened";
+        }
+      }
+      // Tell Lumrift why, and go back to it instead of the homebrew menu.
+      if (FILE* note = std::fopen("sdmc:/config/lumrift/last-error.txt", "w"))
+      {
+        const size_t slash = rom_path.find_last_of('/');
+        std::fprintf(note, "Lumrift Dolphin: %s %s\n",
+                     (slash == std::string::npos ? rom_path : rom_path.substr(slash + 1)).c_str(),
+                     reason.c_str());
+        std::fclose(note);
+      }
+      s_chainload_to_tico = true;
       return 1;
     }
     // Riivolution mods turned on in the Mods menu
