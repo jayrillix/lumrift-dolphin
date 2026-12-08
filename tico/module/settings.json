@@ -225,7 +225,7 @@
               "key": "dolphin_boost_mode",
               "label": "settings_dolphin_boost_mode",
               "type": "bool",
-              "default": "disabled",
+              "default": "enabled",
               "restart": true
             },
             {

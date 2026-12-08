@@ -103,7 +103,7 @@ constexpr std::array<std::pair<std::string_view, std::string_view>, 84> kDefault
     {"dolphin_language", "auto"},
     {"dolphin_override_region_settings", "disabled"},
     {"dolphin_emulate_skylander_portal", "disabled"},
-    {"dolphin_boost_mode", "disabled"},
+    {"dolphin_boost_mode", "enabled"},
     {"dolphin_load_boost", "enabled"},
     {"dolphin_renderer", "Deko3D"},
     {"dolphin_fast_disc_speed", "disabled"},
@@ -969,7 +969,10 @@ private:
     Config::SetBase(Config::MAIN_ENABLE_CHEATS, false);
     Config::SetBase(Config::MAIN_ENABLE_SAVESTATES, false);
     Config::SetBase(Config::MAIN_OSD_MESSAGES, false);
-    Config::SetBase(Config::MAIN_ENABLE_DEBUGGING, true);
+    // Lumrift: off. Dolphin's debugging mode turns off JIT block linking (every jump between
+    // compiled blocks goes back through the dispatcher) and adds breakpoint checks: GameCube
+    // and Wii games ran far slower and stuttered. Nothing in this build needs it.
+    Config::SetBase(Config::MAIN_ENABLE_DEBUGGING, false);
     Config::SetBase(Config::MAIN_TIME_TRACKING, false);
     Common::Log::LogManager::GetInstance()->SetConfigLogLevel(Common::Log::LogLevel::LDEBUG);
     Config::SetBase(Config::MAIN_FAST_DISC_SPEED, false);

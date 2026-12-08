@@ -395,7 +395,11 @@ static u32 s_switch_original_cpu_hz = 0;
 static u32 s_switch_original_gpu_hz = 0;
 
 static constexpr u32 kSwitchCpuClockHz = 1785000000;
-static constexpr u32 kSwitchGpuClockHz = 768000000;
+// Lumrift's Max clock profile: the GPU at 921 MHz docked, 768 MHz handheld.
+static u32 SwitchGpuClockHz()
+{
+  return appletGetOperationMode() == AppletOperationMode_Console ? 921600000u : 768000000u;
+}
 
 static constexpr PcvModule GetSwitchClockModule(bool cpu)
 {
@@ -559,10 +563,10 @@ static bool OverrideClocksWithClockManager()
     s_clock_manager_open = true;
     // modules: 0 CPU, 1 GPU; only the ones being boosted
     if ((!s_boost_mode_cpu || SetClockManagerOverride(0, kSwitchCpuClockHz)) &&
-        (!s_boost_mode_gpu || SetClockManagerOverride(1, kSwitchGpuClockHz)))
+        (!s_boost_mode_gpu || SetClockManagerOverride(1, SwitchGpuClockHz())))
     {
       LOG("Clocks via %s override: cpu=%u gpu=%u\n", name,
-          s_boost_mode_cpu ? kSwitchCpuClockHz : 0, s_boost_mode_gpu ? kSwitchGpuClockHz : 0);
+          s_boost_mode_cpu ? kSwitchCpuClockHz : 0, s_boost_mode_gpu ? SwitchGpuClockHz() : 0);
       return true;
     }
     LOG("%s refused the clock override\n", name);
@@ -630,7 +634,7 @@ static void ConfigureSwitchPerformance()
   u32 cpu_now = 0;
   u32 gpu_now = 0;
   s_boost_mode_cpu = !GetSwitchClockRate(true, &cpu_now) || cpu_now <= kSwitchCpuClockHz;
-  s_boost_mode_gpu = !GetSwitchClockRate(false, &gpu_now) || gpu_now <= kSwitchGpuClockHz;
+  s_boost_mode_gpu = !GetSwitchClockRate(false, &gpu_now) || gpu_now <= SwitchGpuClockHz();
   if (!s_boost_mode_cpu)
     LOG("Boost mode: the CPU already runs faster (%u MHz), left as it is\n", cpu_now / 1000000);
   if (!s_boost_mode_gpu)
@@ -647,10 +651,10 @@ static void ConfigureSwitchPerformance()
     s_switch_clock_restore_gpu = true;
 
   const bool cpu_ok = s_boost_mode_cpu && SetSwitchClockRate(true, kSwitchCpuClockHz);
-  const bool gpu_ok = s_boost_mode_gpu && SetSwitchClockRate(false, kSwitchGpuClockHz);
+  const bool gpu_ok = s_boost_mode_gpu && SetSwitchClockRate(false, SwitchGpuClockHz());
 
   LOG("Switch clocks target cpu=%u gpu=%u (saved cpu=%u gpu=%u, applied cpu=%d gpu=%d)\n",
-      kSwitchCpuClockHz, kSwitchGpuClockHz, s_switch_original_cpu_hz, s_switch_original_gpu_hz,
+      kSwitchCpuClockHz, SwitchGpuClockHz(), s_switch_original_cpu_hz, s_switch_original_gpu_hz,
       cpu_ok, gpu_ok);
 }
 
@@ -714,7 +718,7 @@ static void KeepSwitchClocks()
       if (s_boost_mode_cpu)
         SetClockManagerOverride(0, kSwitchCpuClockHz);
       if (s_boost_mode_gpu)
-        SetClockManagerOverride(1, kSwitchGpuClockHz);
+        SetClockManagerOverride(1, SwitchGpuClockHz());
     }
     return;
   }
@@ -733,14 +737,14 @@ static void KeepSwitchClocks()
   const bool cpu_reset =
       s_boost_mode_cpu && GetSwitchClockRate(true, &cpu_hz) && cpu_hz < kSwitchCpuClockHz;
   const bool gpu_reset =
-      s_boost_mode_gpu && GetSwitchClockRate(false, &gpu_hz) && gpu_hz < kSwitchGpuClockHz;
+      s_boost_mode_gpu && GetSwitchClockRate(false, &gpu_hz) && gpu_hz < SwitchGpuClockHz();
   if (cpu_reset || gpu_reset)
   {
     LOG("Clocks were reset (cpu=%u gpu=%u): setting them again\n", cpu_hz, gpu_hz);
     if (cpu_reset)
       SetSwitchClockRate(true, kSwitchCpuClockHz);
     if (gpu_reset)
-      SetSwitchClockRate(false, kSwitchGpuClockHz);
+      SetSwitchClockRate(false, SwitchGpuClockHz());
   }
 }
 
@@ -1681,10 +1685,11 @@ int main(int argc, char* argv[])
     LOG("TicoCore::ApplyConfig...\n");
     DolphinNX::TicoCore::ApplyConfig(IsGameCubeDisc(boot_game_metadata));
     LOG("Config applied\n");
-    // Boost mode (off unless chosen): the CPU at 1785 MHz and the GPU at 768 MHz
-    // while the game runs. Without it, Boost while loading (on unless turned
-    // off) speeds up loading the game.
-    if (DolphinNX::TicoCore::GetConfigValue("dolphin_boost_mode", "disabled") == "enabled")
+    // Boost mode (on unless turned off, as Lumrift's Max profile for GameCube and Wii): the CPU
+    // at 1785 MHz and the GPU at 921 MHz docked, 768 MHz handheld, while the game runs, with or
+    // without sys-clk. It only ever raises clocks. Turned off, Boost while loading (on unless
+    // turned off) speeds up loading the game.
+    if (DolphinNX::TicoCore::GetConfigValue("dolphin_boost_mode", "enabled") == "enabled")
     {
       ConfigureSwitchPerformance();
     }
